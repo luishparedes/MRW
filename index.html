@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Generador Guías MRW - Luis Paredes</title>
+    <style>
+        :root {
+            --primary: #d91e18; /* Rojo MRW */
+            --dark: #1e293b;
+            --bg: #f8fafc;
+            --success: #059669;
+        }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); margin: 0; padding: 15px; padding-bottom: 60px; }
+        .no-print { max-width: 600px; margin: auto; }
+        
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2 { margin-top: 0; color: var(--dark); font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+        
+        .input-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.8rem; font-weight: 700; color: #64748b; margin-bottom: 4px; }
+        input, select { width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; font-size: 1rem; }
+        
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 5px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-add { background: var(--primary); color: white; margin-bottom: 10px; }
+        .btn-print { background: var(--dark); color: white; }
+        .btn-backup { background: #64748b; color: white; font-size: 0.85rem; padding: 10px; margin-top: 10px; }
+        .btn-danger { background: #fee2e2; color: #ef4444; font-size: 0.8rem; border: 1px solid #fecaca; cursor: pointer; }
+
+        /* Estilos de la Guía */
+        .guias-container { display: flex; flex-wrap: wrap; gap: 0; background: white; }
+        .guia-box { 
+            width: 10cm; height: 10cm; 
+            border: 1px dashed #000; 
+            padding: 12px; 
+            box-sizing: border-box; 
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            font-size: 10pt;
+            background: white;
+        }
+        .guia-header { border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 8px; font-weight: bold; text-align: center; font-size: 12pt; }
+        .section-title { font-weight: 800; text-decoration: underline; font-size: 9pt; margin-top: 5px; text-transform: uppercase; }
+        .data-row { margin: 2px 0; line-height: 1.2; overflow-wrap: break-word; }
+        .stamp { 
+            position: absolute; bottom: 15px; right: 15px; 
+            border: 3px solid #000; padding: 5px 10px; 
+            font-weight: 900; transform: rotate(-10deg); 
+            text-transform: uppercase; font-size: 11pt;
+            background: rgba(255,255,255,0.8);
+        }
+
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-100px); background: #1e293b; color: white; padding: 10px 20px; border-radius: 30px; transition: 0.4s; z-index: 1000; }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; padding: 0; }
+            .guias-container { display: block; }
+            .guia-box { page-break-inside: avoid; float: left; }
+        }
+
+        .historial-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+<div id="toast">✅ Acción realizada</div>
+
+<div class="no-print">
+    <div class="card">
+        <h2>📦 Generador de Guías MRW</h2>
+        <div class="input-group">
+            <label>Nombre del Destinatario</label>
+            <input type="text" id="dNombre" placeholder="Nombre Completo">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="input-group">
+                <label>Cédula</label>
+                <input type="text" id="dCedula" placeholder="V-00.000.000">
+            </div>
+            <div class="input-group">
+                <label>Teléfono</label>
+                <input type="tel" id="dTelefono" placeholder="0414-0000000">
+            </div>
+        </div>
+        <div class="input-group">
+            <label>Oficina MRW / Dirección de Destino</label>
+            <input type="text" id="dDireccion" placeholder="Indique ciudad y oficina">
+        </div>
+        <div class="input-group">
+            <label>Tipo de Envío</label>
+            <select id="tipoEnvio">
+                <option value="PAGO A DESTINO">PAGO A DESTINO (COD)</option>
+                <option value="ENVÍO GRATIS">ENVÍO GRATIS (PAGADO)</option>
+            </select>
+        </div>
+        <button class="btn btn-add" onclick="agregarGuia()">➕ AÑADIR A LA LISTA</button>
+        <button class="btn btn-print" onclick="window.print()">🖨️ IMPRIMIR HOJA</button>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <button class="btn btn-backup" onclick="exportarRespaldo()">📥 Guardar Respaldo</button>
+            <button class="btn btn-backup" onclick="document.getElementById('fileInput').click()">📤 Cargar Respaldo</button>
+            <input type="file" id="fileInput" style="display:none" onchange="importarRespaldo(event)">
+        </div>
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h2 style="margin:0;">📋 Guías de la Semana</h2>
+            <button class="btn-danger" onclick="limpiarHistorial()">Reiniciar Todo</button>
+        </div>
+        <div id="historialLista"></div>
+    </div>
+</div>
+
+<div class="guias-container" id="contenedorImpresion"></div>
+
+<script>
+    let guias = JSON.parse(localStorage.getItem('guias_mrw_v1')) || [];
+
+    const REMITENTE = {
+        nombre: "LUIS HERNAN PAREDES PIMENTEL",
+        cedula: "24.543.700",
+        telefono: "0412-5278450",
+        direccion: "YARITAGUA-YARACUY. Carrera 13 esq calle 18."
+    };
+
+    function toast(m) { 
+        const t = document.getElementById('toast'); 
+        t.innerText = m; 
+        t.classList.add('show'); 
+        setTimeout(()=>t.classList.remove('show'), 2000); 
+    }
+
+    function agregarGuia() {
+        const nombre = document.getElementById('dNombre').value.toUpperCase();
+        const cedula = document.getElementById('dCedula').value;
+        const telf = document.getElementById('dTelefono').value;
+        const dir = document.getElementById('dDireccion').value.toUpperCase();
+        const tipo = document.getElementById('tipoEnvio').value;
+
+        if(!nombre || !dir) return toast("⚠️ Llene los campos obligatorios");
+
+        const nuevaGuia = {
+            id: Date.now(),
+            nombre, cedula, telf, dir, tipo,
+            fecha: new Date().toLocaleDateString()
+        };
+
+        guias.push(nuevaGuia);
+        guardarYRenderizar();
+        limpiarCampos();
+        toast("✅ Guía añadida");
+    }
+
+    function limpiarCampos() {
+        document.getElementById('dNombre').value = '';
+        document.getElementById('dCedula').value = '';
+        document.getElementById('dTelefono').value = '';
+        document.getElementById('dDireccion').value = '';
+    }
+
+    function guardarYRenderizar() {
+        localStorage.setItem('guias_mrw_v1', JSON.stringify(guias));
+        renderizar();
+    }
+
+    function borrarGuia(id) {
+        guias = guias.filter(g => g.id !== id);
+        guardarYRenderizar();
+    }
+
+    function limpiarHistorial() {
+        if(confirm("¿Seguro que quieres borrar todas las guías?")) {
+            guias = [];
+            guardarYRenderizar();
+            toast("🧹 Lista limpia");
+        }
+    }
+
+    // --- FUNCIONES DE RESPALDO ---
+    function exportarRespaldo() {
+        if(guias.length === 0) return toast("⚠️ No hay datos para respaldar");
+        const dataStr = JSON.stringify(guias);
+        const dataBlob = new Blob([dataStr], {type: 'application/json'});
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `respaldo_guias_mrw_${new Date().toLocaleDateString()}.json`;
+        link.click();
+        toast("📥 Respaldo descargado");
+    }
+
+    function importarRespaldo(event) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const dataCargada = JSON.parse(e.target.result);
+                if(Array.isArray(dataCargada)) {
+                    guias = dataCargada;
+                    guardarYRenderizar();
+                    toast("📤 Respaldo cargado con éxito");
+                } else {
+                    toast("❌ Archivo no compatible");
+                }
+            } catch(err) {
+                toast("❌ Error al leer el archivo");
+            }
+        };
+        reader.readAsText(event.target.files[0]);
+    }
+
+    function renderizar() {
+        const lista = document.getElementById('historialLista');
+        const contenedorPrint = document.getElementById('contenedorImpresion');
+        
+        lista.innerHTML = '';
+        contenedorPrint.innerHTML = '';
+
+        guias.forEach(g => {
+            lista.innerHTML += `
+                <div class="historial-item">
+                    <span><b>${g.nombre}</b></span>
+                    <button class="btn-danger" onclick="borrarGuia(${g.id})">Borrar</button>
+                </div>
+            `;
+
+            contenedorPrint.innerHTML += `
+                <div class="guia-box">
+                    <div class="guia-header">MRW - SERVICIO DE ENCOMIENDA</div>
+                    
+                    <div class="section-title">REMITENTE:</div>
+                    <div class="data-row"><b>${REMITENTE.nombre}</b></div>
+                    <div class="data-row">C.I: ${REMITENTE.cedula} | Télf: ${REMITENTE.telefono}</div>
+                    <div class="data-row">${REMITENTE.direccion}</div>
+                    
+                    <div style="border-top: 2px solid #000; margin: 8px 0;"></div>
+                    
+                    <div class="section-title">DESTINATARIO:</div>
+                    <div class="data-row"><b>${g.nombre}</b></div>
+                    <div class="data-row">C.I / RIF: ${g.cedula || 'S/C'}</div>
+                    <div class="data-row">TELÉFONO: ${g.telf}</div>
+                    <div class="data-row"><b>DIRECCIÓN: ${g.dir}</b></div>
+                    
+                    <div class="stamp">${g.tipo}</div>
+                    
+                    <div style="position: absolute; bottom: 5px; left: 10px; font-size: 7pt; color: #333; font-style: italic;">
+                        Luis Selecciona | Impreso el: ${g.fecha}
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    renderizar();
+</script>
+
+</body>
+</html>
